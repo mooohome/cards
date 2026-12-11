@@ -1325,6 +1325,40 @@ function renderStudio(c,t,text){
  c.restore();drawTextBlock(c,text,FONTS[(t.m+t.v+t.f)%4],{x:(cx-340)*W/1000,y:(cy-215)*H/1000,w:W*.68,h:H*.43},ink,{start:95,min:18});
 }
 
+/* ---------- holy sites photo templates ----------
+   Photos: Wikimedia Commons, freely licensed - see ATTRIBUTION.md */
+const HOLY_PHOTOS=[
+ {img:'assets/holy-kaaba.jpg',name:'مكة المكرمة',fx:0.38,fy:0.45,wash:0.72},
+ {img:'assets/holy-haram.jpg',name:'المسجد الحرام',fx:0.60,fy:0.35,wash:0.70},
+ {img:'assets/holy-nabawi.jpg',name:'المسجد النبوي',fx:0.42,fy:0.50,wash:0.58},
+ {img:'assets/holy-sakhra.jpg',name:'قبة الصخرة',fx:0.50,fy:0.42,wash:0.60},
+];
+const HOLY_CACHE={};
+function holyImg(src){
+ let e=HOLY_CACHE[src];
+ if(!e){e={img:new Image(),ok:false};e.img.onload=()=>{e.ok=true;paint();if(BY('sheet').open)buildGrid();};e.img.src=src;HOLY_CACHE[src]=e;}
+ return e.ok?e.img:null;
+}
+function renderHoly(ctx,t,text){
+ vgrad(ctx,[[0,'#faf6ec'],[1,'#f1e9d6']]);
+ const img=holyImg(t.img);
+ if(img){
+  const side=Math.min(img.width,img.height);
+  const sx=(img.width-side)*(t.fx===undefined?0.5:t.fx),sy=(img.height-side)*(t.fy===undefined?0.5:t.fy);
+  ctx.drawImage(img,sx,sy,side,side,0,0,W,H);
+ }else{
+  ctx.save();ctx.globalAlpha=0.10;ctx.fillStyle='#b48a3c';star8(ctx,W/2,H/2,W*0.30,0);ctx.fill();ctx.restore();
+ }
+ // light, low-contrast veil so the text stays readable
+ ctx.fillStyle='rgba(252,248,238,'+(t.wash===undefined?0.72:t.wash)+')';ctx.fillRect(0,0,W,H);
+ const glow=ctx.createRadialGradient(W/2,H*0.50,0,W/2,H*0.50,W*0.52);
+ glow.addColorStop(0,'rgba(252,249,240,0.55)');glow.addColorStop(1,'rgba(252,249,240,0)');
+ ctx.fillStyle=glow;ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='rgba(180,138,60,0.55)';ctx.lineWidth=5;ctx.strokeRect(30,30,W-60,H-60);
+ ctx.strokeStyle='rgba(180,138,60,0.28)';ctx.lineWidth=2;ctx.strokeRect(44,44,W-88,H-88);
+ drawTextBlock(ctx,text,FONTS[t.font],{x:W*0.14,y:H*0.36,w:W*0.72,h:H*0.28},'#4a3b28',{shadow:'rgba(255,252,242,0.95)'});
+}
+
 /* ---------- template catalog ---------- */
 const TEMPLATES=[];
 WOOD_TEMPLATES.forEach(t=>TEMPLATES.push({kind:'wood',t:t}));
@@ -1344,7 +1378,8 @@ addFam(FALLS,'falls');addFam(GREEN,'green');addFam(MOUNT,'mount');addFam(MIRROR,
 addFam(WSURF,'wsurf');addFam(NATURE,'nature');addFam(GRADS,'grads');addFam(MINI,'mini');
 addFam(CALLI,'calli');addFam(ORN,'orn');
 addStudioTemplates();
-const RENDERERS={studio:renderStudio,wood:renderWood,retro:renderRetro,geo:renderGeo,desert:renderDesert,flowers:renderFlowers,sky:renderSky,water:renderWater,falls:renderFalls,green:renderGreen,mount:renderMount,mirror:renderMirror,wsurf:renderWsurf,nature:renderNature,grads:renderGrads,mini:renderMini,calli:renderCalli,orn:renderOrn};
+HOLY_PHOTOS.forEach((t,i)=>TEMPLATES.push({kind:'holy',group:'holy',name:t.name,t:{...t,font:i%2}}));
+const RENDERERS={holy:renderHoly,studio:renderStudio,wood:renderWood,retro:renderRetro,geo:renderGeo,desert:renderDesert,flowers:renderFlowers,sky:renderSky,water:renderWater,falls:renderFalls,green:renderGreen,mount:renderMount,mirror:renderMirror,wsurf:renderWsurf,nature:renderNature,grads:renderGrads,mini:renderMini,calli:renderCalli,orn:renderOrn};
 const BY=id=>document.getElementById(id);
 const WM_PRESETS={white:'#ffffff',black:'#171821',gold:'#efbd62',silver:'#d4dbe6',rose:'#ffb8d5',blue:'#8bd7ff',green:'#a2dfb7'};
 const INITIAL_STYLE={shape:'square',font:'auto',position:'auto',frame:'auto',inkOn:false,ink:'#ffffff',washOn:false,washA:'#142348',washB:'#824c77',border:'#e4bd75'};
@@ -1491,7 +1526,7 @@ function buildGrid(){
  BY('pagenum').textContent=AR(picker.page+1)+' / '+AR(pages)+' · '+AR(indexes.length)+' قالب';
  BY('pageprev').disabled=picker.page===0;BY('pagenext').disabled=picker.page>=pages-1;
 }
-const CLASSIC_NAMES={wood:'خشب وورق',retro:'ريترو',geo:'زخرفة إسلامية',desert:'صحراء',flowers:'زهور',sky:'سماء',water:'مياه',falls:'شلالات',green:'خضرة',mount:'جبال',mirror:'مرايا',wsurf:'سطح الماء',nature:'طبيعة',grads:'تدرّجات',mini:'بسيط',calli:'خط عربي',orn:'زخرفة'};
+const CLASSIC_NAMES={holy:'صور إسلامية',wood:'خشب وورق',retro:'ريترو',geo:'زخرفة إسلامية',desert:'صحراء',flowers:'زهور',sky:'سماء',water:'مياه',falls:'شلالات',green:'خضرة',mount:'جبال',mirror:'مرايا',wsurf:'سطح الماء',nature:'طبيعة',grads:'تدرّجات',mini:'بسيط',calli:'خط عربي',orn:'زخرفة'};
 function openGrid(){const d=BY('sheet');if(d.open)return;d.showModal();buildGrid();}
 function closeGrid(){const d=BY('sheet');if(d.open)d.close();if(picker.observer)picker.observer.disconnect();BY('gridbtn').focus();}
 function syncStyle(){
@@ -1516,7 +1551,7 @@ function init(){
   const el=BY(k),isCheck=el.type==='checkbox';el.addEventListener(el.type==='color'?'input':'change',()=>{style[k]=isCheck?el.checked:el.value;if(el.type!=='color')syncStyle();handle();});
  }
  BY('resetstyle').onclick=()=>{style={...INITIAL_STYLE};syncStyle();handle();};syncStyle();
- const opt=[['all','كل القوالب'],...STUDIO.map(([id,n])=>[id,n]),['classic','القوالب الأصلية']];
+ const opt=[['all','كل القوالب'],['holy','صور إسلامية'],...STUDIO.map(([id,n])=>[id,n]),['classic','القوالب الأصلية']];
  for(const [id,name] of opt){const o=document.createElement('option');o.value=id;o.textContent=name;BY('collection').appendChild(o);}
  const legacy=TEMPLATES.findIndex(t=>t.kind==='studio');picker.ordered=[...Array.from({length:TEMPLATES.length-legacy},(_,i)=>i+legacy),...Array.from({length:legacy},(_,i)=>i)];
  BY('collection').onchange=e=>{picker.group=e.target.value;picker.page=0;buildGrid();};
