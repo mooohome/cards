@@ -32,6 +32,24 @@ summary{font-size:13px;font-weight:700;min-height:23px;color:#f8efe7}summary spa
 #clearfonts-no{margin-inline-start:12px}
 .myfonts .quiet{justify-self:start;font-size:12px;padding:4px 0;min-height:32px}
 #font{max-width:100%;text-overflow:ellipsis}
+#symbols-panel{margin-top:8px;padding-top:8px;border-top:1px solid #ffffff15}
+#symbols-panel summary{color:#f4ce98;cursor:pointer;min-height:27px}
+#symbols-panel[open] summary{margin-bottom:4px}
+.symbol-hint{font-size:12px;color:#ded4df;line-height:1.55;margin:0 0 6px}
+.symbol-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.symbol-section h3{font-size:12px;color:#f4ce98;margin:8px 0 5px}
+#sym-category-label{font-size:12px;color:#ded4df;margin:9px 0 2px}
+#sym-category:not([hidden]){margin:4px 0;width:100%;font:inherit;font-size:16px;color:#eee4d8;background:#171823;padding:5px 8px;min-height:44px;border:1px solid #ffffff26;border-radius:8px}
+#sym-category-label:not([hidden]){display:block}
+.symbol-label small{color:#c9b49c}
+.symbol-button{border:1px solid #ffffff26;background:#181923;color:#f7e6cd;border-radius:9px;min-width:0;min-height:64px;padding:3px 2px;display:grid;place-items:center;align-content:center;gap:1px}
+.symbol-glyph{font-size:28px;line-height:1;color:#f7d196;white-space:nowrap}
+.symbol-glyph.wide{font-size:15px}
+.symbol-label{font-family:Amiri,serif;font-size:13px;line-height:1.15}
+#sym-status{margin-block:5px 0}
+#sym-list[hidden]{display:none}
+#symbols-license{color:#f4ce98}
+
 </style>
 </head>
 <body>
@@ -50,6 +68,14 @@ summary{font-size:13px;font-weight:700;min-height:23px;color:#f8efe7}summary spa
   <section class="control-card">
    <label class="field-title" for="txt">نص البطاقة</label>
    <textarea id="txt" dir="rtl" placeholder="اكتب الحديث أو الآية هنا..."></textarea>
+   <details id="symbols-panel">
+    <summary>إدراج رموز إسلامية</summary>
+    <p class="symbol-hint">خط <bdi>KFGQPC Arabic Symbols 01</bdi> من مجمع الملك فهد · <a id="symbols-license" href="fonts/kfgqpc-symbols-01/LICENSE.txt" target="_blank" rel="noopener noreferrer">الترخيص</a></p>
+    <p class="symbol-hint">اضغط على العبارة عشان تضيفها في مكان المؤشر من غير ما تغيّر خط الكلام.</p>
+    <p class="symbol-hint" id="sym-status" role="status" aria-live="polite">جارٍ تحميل الرموز…</p>
+    <label id="sym-category-label" for="sym-category" hidden>تصفّح الأشكال <select id="sym-category"><option value="all">كل الأشكال (٩٦)</option></select></label>
+    <div id="sym-list" role="group" aria-label="العبارات الجاهزة" hidden></div>
+   </details>
   </section>
   <section class="control-card shape-panel" aria-labelledby="shape-label">
    <div class="field-title" id="shape-label">شكل البطاقة</div>
@@ -144,6 +170,48 @@ const FONTS=[
 const myFonts=new Map();
 let fontDB=null;
 const FONT_LIMIT=16*1024*1024;
+const SYMBOL_FAMILY='Cards KFGQPC Arabic Symbols 01';
+let symbolsReady=false;
+// All nonblank glyphs, verified by glyph ID against the original 0.02 cmap.
+const SYMBOL_GROUPS=[["ذكر وصلاة وسلام",[[61543,"صلى الله عليه وسلم",1,33,1],[61544,"رضي الله عنه",1,33,1],[61545,"رضي الله عنها",1,33,1],[61538,"عز وجل",1,33,1],[61539,"سبحانه وتعالى",1,33,1],[61550,"عليه السلام",1,33,1],[61547,"رضي الله عنهما",1,33,1],[61546,"رضي الله عنهم",1,33,1],[61548,"رضي الله عنهن",1,33,1],[61554,"رحمه الله",1,33,1],[61557,"رحمها الله",1,33,1],[61555,"رحمهم الله",1,33,1],[61542,"تبارك وتعالى",1,33,1],[61537,"الله أكبر",1,33,1],[61549,"عليه الصلاة والسلام",1,33,1],[61473,"بسم الله الرحمن الرحيم",1,33,1],[61480,"صدق الله العظيم",1,33,0],[61504,"تم بحمد الله",1,33,0],[61474,"بسم الله الرحمن الرحيم",1,33,2],[61475,"بسم الله الرحمن الرحيم",3,31,3],[61476,"أسماء الله الحسنى",1,29,0],[61477,"الله",1,33,0],[61478,"محمد",1,33,0],[61479,"قرآن كريم",1,33,0],[61505,"الله أكبر",1,32,2],[61506,"جل جلاله",1,33,1],[61507,"جل وعلا",1,33,1],[61508,"عز وجل",1,33,2],[61509,"سبحانه وتعالى",1,23,2],[61510,"تبارك وتعالى",1,30,2],[61511,"صلى الله عليه وعلى آله وسلم",2,30,0],[61512,"صلى الله عليه وسلم",2,33,2],[61513,"رضي الله عنه",1,33,2],[61514,"رضي الله عنها",1,32,2],[61515,"رضي الله عنهن",1,30,2],[61516,"رضي الله عنهما",1,32,2],[61517,"رضي الله عنهم",1,31,2],[61518,"عليه وعلى آله الصلاة والسلام",2,28,0],[61519,"عليه الصلاة والسلام",2,33,2],[61520,"عليها السلام",1,28,1],[61521,"عليهم السلام",1,27,1],[61522,"عليهما السلام",1,25,1],[61523,"عليه السلام",1,32,2],[61524,"رحمها الله",1,33,2],[61525,"رحمهن الله",1,33,1],[61526,"رحمه الله",1,33,2],[61527,"رحمهما الله",1,31,1],[61528,"رحمهم الله",1,33,2],[61540,"جل جلاله",1,33,2],[61541,"جل وعلا",1,33,2],[61551,"عليها السلام",1,33,2],[61552,"عليهم السلام",1,33,2],[61553,"عليهما السلام",1,33,2],[61556,"رحمهما الله",1,33,2],[61558,"رحمهن الله",1,33,2]]],["الأيام والشهور",[[61482,"السبت",1,33,0],[61483,"الأحد",1,33,0],[61484,"الاثنين",1,33,0],[61485,"الثلاثاء",1,33,0],[61486,"الأربعاء",1,33,0],[61487,"الخميس",1,33,0],[61488,"الجمعة",1,33,0],[61489,"محرم",1,33,0],[61490,"صفر",1,33,0],[61491,"ربيع الأول",1,33,0],[61492,"ربيع الثاني",1,33,0],[61493,"جمادى الأولى",1,33,0],[61494,"جمادى الآخرة",1,33,0],[61495,"رجب",1,33,0],[61496,"شعبان",1,33,0],[61497,"رمضان",1,33,0],[61498,"شوال",1,33,0],[61499,"ذو القعدة",1,33,0],[61500,"ذو الحجة",1,33,0]]],["التهاني والمناسبات",[[61481,"كل عام وأنتم بخير",1,33,0],[61501,"عيد مبارك",1,33,0],[61502,"عيد سعيد",1,33,0],[61536,"تهانينا",1,33,0]]],["العناوين وأقسام المصحف",[[61503,"المحتويات",1,33,0],[61529,"مقدمة",1,33,0],[61530,"فهرس",1,33,0],[61531,"الفصل",1,33,0],[61532,"تمهيد",1,33,0],[61533,"تمت",1,33,0],[61534,"الباب",1,33,0],[61535,"الجزء",1,33,0],[61566,"الحزب",1,33,0],[61571,"الربع",1,33,0],[61572,"الثمن",1,33,0]]],["العملات",[[61559,"ريال",1,33,0],[61560,"أوقية",1,33,0],[61561,"شلن",1,33,0],[61562,"جنيه",1,33,0],[61563,"درهم",1,33,0],[61564,"دينار",1,33,0],[61565,"ليرة",1,33,0]]]];
+const IS_SYMBOL=/[\uF021-\uF07E\uF083\uF084]/;
+function initSymbols(){
+ const txt=BY('txt'),list=BY('sym-list'),category=BY('sym-category');
+ const sections=[];
+ for(const [index,[name,items]] of SYMBOL_GROUPS.entries()){
+  const section=document.createElement('section'),heading=document.createElement('h3'),grid=document.createElement('div');
+  const groupName=name+' ('+AR(items.length)+')';
+  const option=document.createElement('option');option.value=String(index);option.textContent=groupName;category.append(option);
+  heading.textContent=groupName;grid.className='symbol-grid';section.className='symbol-section';section.append(heading,grid);list.append(section);sections.push(section);
+  for(const [code,label,cols,size,variant] of items){
+   const glyph=String.fromCodePoint(code);
+   const b=document.createElement('button'),sample=document.createElement('span'),title=document.createElement('span');
+   b.type='button';b.className='symbol-button';b.style.gridColumn='span '+cols;b.dataset.symbol=code;
+   b.setAttribute('aria-label',variant?label+'، الشكل '+AR(variant):label);
+   sample.className='symbol-glyph';sample.style.fontFamily='"'+SYMBOL_FAMILY+'"';sample.style.fontSize=size+'px';sample.textContent=glyph;sample.setAttribute('aria-hidden','true');
+   title.className='symbol-label';title.textContent=label;
+   if(variant){const n=document.createElement('small');n.textContent=' · '+AR(variant);n.setAttribute('aria-hidden','true');title.append(n);}
+   b.append(sample,title);
+   b.onclick=()=>{
+    const start=txt.selectionStart,end=txt.selectionEnd;
+    const left=start>0&&!/\s/u.test(txt.value[start-1])?' ':'';
+    const right=end<txt.value.length&&!/[\s،؛؟.!:)]/u.test(txt.value[end])?' ':'';
+    txt.setRangeText(left+glyph+right,start,end,'end');
+    txt.dispatchEvent(new Event('input',{bubbles:true}));paint();txt.focus({preventScroll:true});
+   };
+   grid.append(b);
+  }
+ }
+ category.onchange=()=>sections.forEach((section,i)=>section.hidden=category.value!=='all'&&category.value!==String(i));
+}
+async function loadBuiltinSymbols(){
+ try{
+  const face=new FontFace(SYMBOL_FAMILY,'url("fonts/kfgqpc-symbols-01/Symbols1_Ver02.otf") format("truetype")',{weight:'100 900',unicodeRange:'U+F020-F07E,U+F083-F084'});
+  await face.load();document.fonts.add(face);symbolsReady=true;
+  BY('txt').style.fontFamily='"'+SYMBOL_FAMILY+'", Amiri, serif';
+  BY('sym-list').hidden=false;BY('sym-status').hidden=true;BY('sym-category-label').hidden=false;
+ }catch{BY('sym-status').textContent='الرموز مش متاحة دلوقتي. جرّب تحدّث الصفحة.';}
+}
 function fontByValue(v){
  if(typeof v!=='string'||v==='auto')return null;
  return v.startsWith('u:')?myFonts.get(v.slice(2))||null:FONTS[Number(v)]||null;
@@ -322,21 +390,26 @@ function wrapLines(ctx,text,maxW){
   });
   return out;
 }
+function canvasTextFont(font,size,text){
+ const base='"'+font.family+'"';
+ const families=symbolsReady&&IS_SYMBOL.test(text)?'"'+SYMBOL_FAMILY+'",'+base:base;
+ return font.weight+' '+size+'px '+families;
+}
 function fitText(ctx,text,maxW,maxH,font,startSize,minSize){
   let size=startSize;
   while(size>minSize){
-    ctx.font=font.weight+' '+size+'px "'+font.family+'"';
+    ctx.font=canvasTextFont(font,size,text);
     const lines=wrapLines(ctx,text,maxW);
     const lh=size*1.55;
     if(lines.length*lh<=maxH&&lines.length<=9)return{lines,size,lh};
     size-=3;
   }
-  ctx.font=font.weight+' '+minSize+'px "'+font.family+'"';
+  ctx.font=canvasTextFont(font,minSize,text);
   let lines=wrapLines(ctx,text,maxW);
   let finalSize=minSize;
   while(lines.length*finalSize*1.55>maxH&&finalSize>7){
     finalSize--;
-    ctx.font=font.weight+' '+finalSize+'px "'+font.family+'"';
+    ctx.font=canvasTextFont(font,finalSize,text);
     lines=wrapLines(ctx,text,maxW);
   }
   return{lines,size:finalSize,lh:finalSize*1.55};
@@ -347,7 +420,7 @@ function drawTextBlock(ctx,text,font,box,color,opt){
   if(!text.trim())return;
   const fit=fitText(ctx,text,box.w,box.h,font,opt.start||92,opt.min||30);
   ctx.save();
-  ctx.font=font.weight+' '+fit.size+'px "'+font.family+'"';
+  ctx.font=canvasTextFont(font,fit.size,text);
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.direction='rtl';
   ctx.fillStyle=color;
   if(opt.shadow){ctx.shadowColor=opt.shadow;ctx.shadowBlur=fit.size*0.12;ctx.shadowOffsetY=fit.size*0.04;}
@@ -1728,6 +1801,7 @@ function init(){
  const ta=BY('txt');ta.value=DEFAULT_TEXT;userText=DEFAULT_TEXT;prefsRead();
  const handle=()=>{prefsSave();paint();};let debounce;
  ta.addEventListener('input',()=>{userText=ta.value;clearTimeout(debounce);debounce=setTimeout(paint,130);});
+ initSymbols();void loadBuiltinSymbols();
  BY('prev').onclick=()=>go(-1);BY('next').onclick=()=>go(1);BY('dl').onclick=download;BY('gridbtn').onclick=openGrid;
  const toggle=BY('wmtoggle'),wmx=BY('wmtext'),wmc=BY('wmcolor'),wmp=BY('wmcustom');
  function syncWm(){BY('wmcontrols').hidden=!wmOn;wmp.hidden=wmChoice!=='custom';BY('wmswatch').style.background=wmChoice==='auto'?'linear-gradient(90deg,#fff 50%,#171821 50%)':wmChoice==='custom'?wmCustom:WM_PRESETS[wmChoice];}
