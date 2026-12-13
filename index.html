@@ -25,6 +25,13 @@ summary{font-size:13px;font-weight:700;min-height:23px;color:#f8efe7}summary spa
 @media(max-height:740px) and (max-width:729px){#stage{height:min(calc(100vw - 28px),32dvh,340px)}.workspace{padding-top:10px}.appbar{padding-top:calc(8px + env(safe-area-inset-top));padding-bottom:8px}.app-icon{width:36px;height:36px}}
 /* Preserve intrinsic square thumbnails inside the scrollable grid. */
 #grid{container-type:inline-size;grid-auto-rows:max-content}.pickcard{display:flex;flex-direction:column;align-self:start}.pickcard canvas{flex:none}.pickcard span{width:100%;min-height:23px}
+.myfonts{margin-top:9px;border-top:1px solid #ffffff15;padding-top:9px;display:grid;gap:6px}
+.myfonts #addfonts{border:1px solid #ffffff1c;border-radius:9px;background:#22232e;color:#f6eaf0;min-height:44px;font-size:13px;font-weight:700}
+.myfonts .fonts-hint{font-size:11px;color:#c2b8c9;line-height:1.5}
+.myfonts #fontsnote{color:#eaca9d}
+#clearfonts-no{margin-inline-start:12px}
+.myfonts .quiet{justify-self:start;font-size:12px;padding:4px 0;min-height:32px}
+#font{max-width:100%;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -51,10 +58,22 @@ summary{font-size:13px;font-weight:700;min-height:23px;color:#f8efe7}summary spa
   <details class="control-card" id="styling">
    <summary>تخصيص التصميم <span>الخط، الإطار، الألوان</span></summary>
    <div class="fields two">
-    <label>الخط<select id="font"><option value="auto">خط القالب</option><option value="0">أميري</option><option value="1">شهرزاد</option><option value="2">القاهرة</option><option value="3">الرقعة</option><option value="6">ماركازي</option><option value="7">لطيف</option><option value="8">المسيري</option><option value="9">ريم كوفي</option></select></label>
+    <label>الخط<select id="font"><option value="auto">خط القالب</option><option value="0">أميري</option><option value="1">شهرزاد</option><option value="2">القاهرة</option><option value="3">الرقعة</option><option value="6">ماركازي</option><option value="7">لطيف</option><option value="8">المسيري</option><option value="9">ريم كوفي</option><optgroup id="myfont-group" label="خطوطي" hidden></optgroup></select></label>
     <label>مكان النص<select id="position"><option value="auto">مكان القالب</option><option value="top">فوق</option><option value="center">الوسط</option><option value="bottom">تحت</option></select></label>
     <label>إطار إضافي<select id="frame"><option value="auto">بدون إطار إضافي</option><option value="line">خط رفيع</option><option value="double">خط مزدوج</option><option value="stitch">خط متقطّع</option></select></label>
     <label>لون الإطار<input type="color" id="border" value="#e4bd75"></label>
+   </div>
+   <div class="myfonts">
+    <button type="button" id="addfonts" disabled>إضافة خطوط من جهازي</button>
+    <input type="file" id="fontfiles" accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2" multiple hidden>
+    <p class="fonts-hint">اختار أكتر من ملف خط من تطبيق «الملفات». الخطوط بتتحفظ هنا في نفس المتصفح من غير رفع أو مزامنة. لو مسحت بيانات الموقع، هتضيفها تاني.</p>
+    <p class="fonts-hint" id="fontsnote" role="status" aria-live="polite" hidden></p>
+    <button type="button" id="clearfonts" class="quiet" hidden>حذف الخطوط المضافة</button>
+    <div id="confirmfonts" hidden>
+     <p class="fonts-hint">تحذف كل الخطوط المضافة من Cards؟ ملفاتك الأصلية مش هتتمسح.</p>
+     <button type="button" id="clearfonts-yes" class="quiet">احذف الخطوط من Cards</button>
+     <button type="button" id="clearfonts-no" class="quiet">إلغاء</button>
+    </div>
    </div>
    <div class="fields two" style="margin-top:9px">
     <label>حجم الكلام <span class="sliderval" id="tscaleval">١٠٠٪</span><input type="range" id="tscale" min="50" max="180" step="5" value="100" aria-label="حجم الكلام"></label>
@@ -120,6 +139,80 @@ const FONTS=[
  {family:'El Messiri',weight:700},
  {family:'Reem Kufi',weight:700},
 ];
+
+/* ---------- my fonts (local to this site's browser storage) ---------- */
+const myFonts=new Map();
+let fontDB=null;
+const FONT_LIMIT=16*1024*1024;
+function fontByValue(v){
+ if(typeof v!=='string'||v==='auto')return null;
+ return v.startsWith('u:')?myFonts.get(v.slice(2))||null:FONTS[Number(v)]||null;
+}
+function fontStatus(text){const n=BY('fontsnote');n.textContent=text;n.hidden=false;}
+function fontsDBOpen(){return new Promise((resolve,reject)=>{
+ const r=indexedDB.open('cards-myfonts',1);
+ r.onupgradeneeded=()=>r.result.createObjectStore('fonts',{keyPath:'family'});
+ r.onsuccess=()=>r.result?resolve(r.result):reject();r.onerror=()=>reject(r.error);
+ r.onblocked=()=>{r.onsuccess=()=>r.result.close();reject();};
+});}
+function fontsWrite(operation){return new Promise((resolve,reject)=>{
+ const t=fontDB.transaction('fonts','readwrite');
+ t.oncomplete=()=>resolve();t.onabort=()=>reject(t.error);t.onerror=()=>reject(t.error);
+ operation(t.objectStore('fonts'));
+});}
+function fontsDBAll(){return new Promise((resolve,reject)=>{
+ const q=fontDB.transaction('fonts','readonly').objectStore('fonts').getAll();
+ q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);
+});}
+function showFont(rec,face){
+ document.fonts.add(face);
+ myFonts.set(rec.family,{family:rec.family,weight:400,face});
+ const o=document.createElement('option');o.value='u:'+rec.family;o.dir='auto';o.textContent=rec.label;BY('myfont-group').append(o);
+ BY('myfont-group').hidden=false;BY('clearfonts').hidden=false;
+}
+async function loadFace(rec){
+ const face=new FontFace(rec.family,rec.buffer,{weight:'400'});
+ await face.load();return face;
+}
+async function importFontFiles(files){
+ const add=BY('addfonts'),clear=BY('clearfonts');
+ if(add.disabled)return;
+ add.disabled=clear.disabled=true;BY('confirmfonts').hidden=true;
+ fontStatus('جارٍ إضافة الخطوط…');
+ try{
+ const counts={added:0,duplicate:0,unsupported:0,large:0,invalid:0,storage:0};
+ for(const file of files){
+  if(!/\.(ttf|otf|woff2?)$/i.test(file.name)){counts.unsupported++;continue;}
+  if(file.size>FONT_LIMIT){counts.large++;continue;}
+  let rec,face;
+  try{
+   const buffer=await file.arrayBuffer();
+   const hash=await crypto.subtle.digest('SHA-256',buffer);
+   const family='cards-local-'+Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
+   if(myFonts.has(family)){counts.duplicate++;continue;}
+   rec={family,label:file.name.replace(/[\u202A-\u202E\u2066-\u2069]/g,'').slice(0,160),buffer,added:Date.now()};
+   face=await loadFace(rec);
+  }catch{counts.invalid++;continue;}
+  try{await fontsWrite(store=>store.put(rec));}catch{counts.storage++;continue;}
+  showFont(rec,face);counts.added++;
+ }
+ if(counts.added&&navigator.storage?.persist)navigator.storage.persist().catch(()=>{});
+ const labels={added:'اتضاف',duplicate:'موجود بالفعل',unsupported:'نوع غير مدعوم',large:'أكبر من ١٦ ميجابايت',invalid:'خط تعذّر فتحه',storage:'ما اتحفظش في المتصفح'};
+ fontStatus(Object.keys(labels).filter(k=>counts[k]).map(k=>labels[k]+': '+AR(counts[k])).join(' · ')||'ما اتضافتش خطوط');
+ }finally{add.disabled=clear.disabled=false;}
+}
+async function restoreMyFonts(){
+ try{
+  if(!window.indexedDB||!window.FontFace||!window.crypto?.subtle)throw Error();
+  fontDB=await fontsDBOpen();
+  const records=await fontsDBAll();
+  let errors=0;
+  records.sort((a,b)=>a.added-b.added);
+  for(const r of records){try{showFont(r,await loadFace(r));}catch{errors++;}}
+  if(errors)fontStatus('في خطوط محفوظة المتصفح مش قادر يفتحها: '+AR(errors));
+  BY('addfonts').disabled=false;
+ }catch{fontStatus('المتصفح مش قادر يحفظ الخطوط هنا. جرّب تفتح Cards في نافذة عادية.');}
+}
 
 /* ---------- geometric palettes ---------- */
 const PALETTES=[
@@ -1487,7 +1580,7 @@ function prefsRead(){
   if(/^#[0-9a-f]{6}$/i.test(p.wmCustom))wmCustom=p.wmCustom;
   const s=p.style||{};
   if(SHAPES.includes(s.shape))style.shape=s.shape;
-  if(['auto','0','1','2','3','6','7','8','9'].includes(s.font))style.font=s.font;
+  if(['auto','0','1','2','3','6','7','8','9'].includes(s.font)||(typeof s.font==='string'&&s.font.indexOf('u:')===0&&fontByValue(s.font)))style.font=s.font;
   if(s.veil==='auto'||(typeof s.veil==='number'&&s.veil>=0&&s.veil<=90))style.veil=s.veil;
   if(typeof s.tscale==='number'&&s.tscale>=50&&s.tscale<=180)style.tscale=s.tscale;
   if(['auto','top','center','bottom'].includes(s.position))style.position=s.position;
@@ -1569,7 +1662,7 @@ function renderOutput(c,i,text){
    const darkInk=rgbaContrast(finalColor)==='#ffffff';
    const shadow=darkInk?'#fff5e8':'#080c16';halo.addColorStop(0,rgba(shadow,.58));halo.addColorStop(.63,rgba(shadow,.38));halo.addColorStop(1,rgba(shadow,0));c.fillStyle=halo;c.fillRect(0,0,w,h);
   }
-  drawTextBlock(c,text,font==='auto'?fromFont:FONTS[+font],nextBox,finalColor,{...opt,start:Math.min((canUseOriginal?opt.start:Math.min(opt.start||92,92))*ts,380),min:13});
+  drawTextBlock(c,text,font==='auto'?fromFont:(fontByValue(font)||fromFont),nextBox,finalColor,{...opt,start:Math.min((canUseOriginal?opt.start:Math.min(opt.start||92,92))*ts,380),min:13});
   c.restore();
  }
  drawWatermark(c,shape,w,h);
@@ -1647,6 +1740,22 @@ function init(){
  }
  BY('tscale').addEventListener('input',()=>{style.tscale=+BY('tscale').value;syncStyle();handle();});
  BY('veil').addEventListener('input',()=>{style.veil=+BY('veil').value;syncStyle();handle();});
+ BY('addfonts').onclick=()=>BY('fontfiles').click();
+ BY('fontfiles').addEventListener('change',async e=>{const files=[...e.target.files];e.target.value='';if(files.length)await importFontFiles(files);});
+ const confirmFonts=BY('confirmfonts'),yes=BY('clearfonts-yes'),clear=BY('clearfonts');
+ clear.onclick=()=>{confirmFonts.hidden=false;BY('clearfonts-no').focus();};
+ BY('clearfonts-no').onclick=()=>{if(yes.disabled)return;confirmFonts.hidden=true;clear.focus();};
+ yes.onclick=async()=>{
+  yes.disabled=clear.disabled=BY('addfonts').disabled=true;
+  try{
+   await fontsWrite(store=>store.clear());
+   for(const f of myFonts.values())document.fonts.delete(f.face);
+   myFonts.clear();BY('myfont-group').replaceChildren();BY('myfont-group').hidden=true;clear.hidden=true;
+   if(style.font.startsWith('u:'))style.font='auto';
+   syncStyle();handle();fontStatus('اتحذفت الخطوط المضافة من Cards.');
+  }catch{fontStatus('الخطوط ما اتحذفتش. جرّب تاني.');}
+  finally{yes.disabled=clear.disabled=BY('addfonts').disabled=false;confirmFonts.hidden=true;(clear.hidden?BY('addfonts'):clear).focus();}
+ };
  BY('resetstyle').onclick=()=>{style={...INITIAL_STYLE};syncStyle();handle();};syncStyle();
  const opt=[['all','كل القوالب'],['holy','صور إسلامية'],['naturephoto','طبيعة'],...STUDIO.map(([id,n])=>[id,n]),['classic','القوالب الأصلية']];
  for(const [id,name] of opt){const o=document.createElement('option');o.value=id;o.textContent=name;BY('collection').appendChild(o);}
@@ -1664,6 +1773,7 @@ function init(){
 async function boot(){
  const st=document.createElement('style');st.textContent=FONT_CSS;document.head.appendChild(st);
  await Promise.allSettled(FONTS.map(f=>document.fonts.load(f.weight+' 24px "'+f.family+'"','بطاقات الذكر')));
+ await restoreMyFonts();
  init();
 }
 
@@ -1671,4 +1781,4 @@ boot();
 
 </script>
 </body>
- </html>
+</html>
