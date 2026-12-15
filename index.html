@@ -1763,6 +1763,8 @@ function mxBadge(c,x,y,text,bgCol,inkCol,k){
  lines.forEach((l,i)=>c.fillText(l,x,y+(i-(lines.length-1)/2)*lh+2*k));
  c.restore();
 }
+function mxLum(h){const c=hexRGB(h).map(v=>{v/=255;return v<=.03928?v/12.92:Math.pow((v+.055)/1.055,2.4);});return .2126*c[0]+.7152*c[1]+.0722*c[2];}
+function mxDarkest(){let best=arguments[0];for(let i=1;i<arguments.length;i++)if(mxLum(arguments[i])<mxLum(best))best=arguments[i];return best;}
 /* renderer: t={p: palette, l: layout, v: variant}. Badge from the global badge option. */
 function renderMix(c,t,text){
  const P=MIX_PALS[t.p],L=MIX_LAYOUTS[t.l],r=mulberry(7+t.p*131+t.l*57+t.v*13);
@@ -1773,7 +1775,7 @@ function renderMix(c,t,text){
  const k=W/1000,kh=H/1000;
  const badge=(typeof badgeOn!=='undefined'&&badgeOn&&(typeof badgeText!=='undefined'?badgeText.trim():''))||'';
  const [bx,by,bw,bh]=zone.body;
- const paper=!!zone.plain,haloCol=paper?'#fffdf8':P[6],ink=P[5];
+ const paper=!!zone.plain,haloCol=paper?'#fffdf8':P[6],ink=paper?mxDarkest(P[0],P[1],P[5],P[6]):P[5];
  const halo=c.createRadialGradient(bx*k,by*kh,60*k,bx*k,by*kh,430*k);
  halo.addColorStop(0,rgba(haloCol,.88));halo.addColorStop(.6,rgba(haloCol,.5));halo.addColorStop(1,rgba(haloCol,0));
  c.fillStyle=halo;c.fillRect(0,0,W,H);
@@ -2039,4 +2041,4 @@ boot();
 
 </script>
 </body>
-</html>
+  </html>
